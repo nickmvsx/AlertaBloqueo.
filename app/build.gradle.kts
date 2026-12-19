@@ -11,8 +11,11 @@ android {
         applicationId = "pe.nick.alertabloqueo"
         minSdk = 26
         targetSdk = 34
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // +200: el celular ya tuvo la 1.106 (del otro repositorio) y Android
+        // no deja instalar un número de versión menor encima.
+        val numero = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt() + 200
+        versionCode = numero
+        versionName = "1.$numero"
     }
 
     // Firma fija: así cada nueva versión se instala encima de la anterior sin desinstalar.

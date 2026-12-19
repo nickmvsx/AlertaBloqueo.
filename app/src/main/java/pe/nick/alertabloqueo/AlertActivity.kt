@@ -55,12 +55,16 @@ class AlertActivity : Activity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
 
-        val fondo = Color.parseColor("#121212")
+        val fondo = Color.parseColor("#FEF6EF")
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         window.statusBarColor = fondo
         @Suppress("DEPRECATION")
         window.navigationBarColor = fondo
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         val v = VistaAlerta(this, object : VistaAlerta.Acciones {
             override fun apagar() = this@AlertActivity.apagar()

@@ -48,12 +48,13 @@ class VistaAlerta(
     private var turno = 0   // evita que una carga lenta pinte sobre otra página
 
     // Colores del diseño
-    private val FONDO = Color.parseColor("#121212")
-    private val SUPERFICIE = Color.parseColor("#232323")
-    private val ROSA = Color.parseColor("#F5A9DE")
-    private val ROSA_CLARO = Color.parseColor("#FBE3F2")
-    private val TINTA = Color.parseColor("#161616")
-    private val SUAVE = Color.parseColor("#9B9B9B")
+    // Paleta durazno / café (igual que el panel)
+    private val FONDO = Color.parseColor("#FEF6EF")
+    private val SUPERFICIE = Color.parseColor("#FCE2CE")
+    private val ROSA = Color.parseColor("#C3824E")        // acento
+    private val ROSA_CLARO = Color.parseColor("#FCE2CE")
+    private val TINTA = Color.parseColor("#553922")       // café
+    private val SUAVE = Color.parseColor("#9E8574")
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
     private fun redondo(color: Int, radio: Float) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radio).toFloat() }
@@ -65,7 +66,7 @@ class VistaAlerta(
     }
 
     // --- Vistas ---
-    private val hora = texto(56f, Color.WHITE).apply { typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) }
+    private val hora = texto(56f, TINTA).apply { typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) }
     private val fecha = texto(15f, SUAVE)
     private val imagen = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val tarjeta = FrameLayout(ctx).apply {
@@ -73,12 +74,12 @@ class VistaAlerta(
         clipToOutline = true
         addView(imagen, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
-    private val chip = texto(14f, TINTA, true).apply {
+    private val chip = texto(14f, Color.WHITE, true).apply {
         background = redondo(ROSA, 99f)
         setPadding(dp(18f), dp(8f), dp(18f), dp(8f))
     }
-    private val titulo = texto(30f, Color.WHITE, true)
-    private val mensaje = texto(18f, Color.parseColor("#CFCFCF")).apply { setLineSpacing(0f, 1.2f) }
+    private val titulo = texto(30f, TINTA, true)
+    private val mensaje = texto(18f, Color.parseColor("#616161")).apply { setLineSpacing(0f, 1.2f) }
 
     // Tarjeta de enlace
     private val linkImg = ImageView(ctx).apply {
@@ -87,7 +88,7 @@ class VistaAlerta(
         clipToOutline = true
     }
     private val linkTitulo = TextView(ctx).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD
         maxLines = 2; ellipsize = TextUtils.TruncateAt.END
     }
     private val linkSitio = TextView(ctx).apply {
@@ -114,7 +115,7 @@ class VistaAlerta(
 
     // Navegación por el historial
     private fun botonTexto(t: String) = TextView(ctx).apply {
-        text = t; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(Color.WHITE)
+        text = t; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTextColor(TINTA)
         gravity = Gravity.CENTER; setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
         background = redondo(SUPERFICIE, 99f)
     }
@@ -131,9 +132,9 @@ class VistaAlerta(
 
     private val apagar = TextView(ctx).apply {
         text = if (soloHistorial) "Cerrar" else "Apagar"
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); setTextColor(TINTA); typeface = Typeface.DEFAULT_BOLD
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f); setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        background = redondo(Color.WHITE, 99f)
+        background = redondo(ROSA, 99f)
     }
 
     val raiz: View

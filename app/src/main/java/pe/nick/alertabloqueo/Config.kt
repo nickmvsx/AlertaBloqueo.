@@ -120,6 +120,50 @@ object Config {
         } else listOf(actual) + h
     }
 
+    // --- Contactos: códigos guardados con un nombre o apodo ---
+    /** Lista JSON: [{"nombre":"Mamá","codigo":"abcdefghjkmn"}, ...] */
+    fun contactos(c: Context): JSONArray = try {
+        JSONArray(p(c).getString("contactos", "[]"))
+    } catch (e: Exception) { JSONArray() }
+
+    /** Guarda o actualiza (si el código ya existe, le cambia el nombre). Devuelve un error o null. */
+    fun guardarContacto(c: Context, nombre: String, codigo: String): String? {
+        val limpio = normalizar(codigo)
+        if (nombre.isBlank()) return "Escribe un nombre o apodo."
+        if (limpio.length < 6) return "El código está incompleto."
+        val nueva = JSONArray()
+        val lista = contactos(c)
+        for (i in 0 until lista.length()) {
+            val o = lista.getJSONObject(i)
+            if (o.optString("codigo") != limpio) nueva.put(o)
+        }
+        nueva.put(JSONObject().put("nombre", nombre.trim().take(30)).put("codigo", limpio))
+        p(c).edit().putString("contactos", nueva.toString()).apply()
+        return null
+    }
+
+    fun borrarContacto(c: Context, codigo: String) {
+        val limpio = normalizar(codigo)
+        val lista = contactos(c)
+        val nueva = JSONArray()
+        for (i in 0 until lista.length()) {
+            val o = lista.getJSONObject(i)
+            if (o.optString("codigo") != limpio) nueva.put(o)
+        }
+        p(c).edit().putString("contactos", nueva.toString()).apply()
+    }
+
+    // --- Avatar de este teléfono ("" = aún no elegido) ---
+    val AVATARES = listOf("hombre", "mujer")
+    fun avatar(c: Context): String = p(c).getString("avatar", "").takeIf { it in AVATARES } ?: ""
+    fun setAvatar(c: Context, a: String) = p(c).edit().putString("avatar", if (a in AVATARES) a else "").apply()
+
+    // --- Mensaje predeterminado (lo que aparece escrito al abrir Enviar) ---
+    fun predTitulo(c: Context) = p(c).getString("pred_titulo", "Te pienso")!!
+    fun predMensaje(c: Context) = p(c).getString("pred_mensaje", "")!!
+    fun setPredeterminado(c: Context, titulo: String, mensaje: String) =
+        p(c).edit().putString("pred_titulo", titulo.take(60)).putString("pred_mensaje", mensaje.take(300)).apply()
+
     // --- Mensajes rápidos (chips del paso 2) ---
     private val RAPIDOS_DEFECTO = listOf(
         "Te pienso", "Te extraño", "Urgente", "¿Por qué no me haces caso?", "¿Qué haces?", "¿Por qué no contestas?"

@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
@@ -25,8 +26,35 @@ import java.net.URL
 class EscuchaService : Service() {
 
     companion object {
-        private const val CANAL_ESCUCHA = "escucha"
+        /** Canal del aviso que Android exige mientras la app espera alertas. */
+        const val CANAL_ESCUCHA = "escucha"
         private const val ID = 2001
+
+        /** true si el usuario ya apagó el aviso "Alerta Bloqueo activa" (canal desactivado). */
+        fun avisoOculto(c: Context): Boolean {
+            val canal = c.getSystemService(NotificationManager::class.java).getNotificationChannel(CANAL_ESCUCHA)
+            return canal != null && canal.importance == NotificationManager.IMPORTANCE_NONE
+        }
+
+        fun crearCanalEscucha(c: Context) {
+            val canal = NotificationChannel(CANAL_ESCUCHA, "Servicio en segundo plano (puedes desactivarlo)",
+                NotificationManager.IMPORTANCE_MIN).apply {
+                description = "Aviso que Android exige mientras la app espera alertas. " +
+                    "Desactívalo para ocultarlo: las alertas seguirán llegando."
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
+            }
+            c.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
+        }
+
+        /** Ajustes del canal del aviso, para apagarlo. */
+        fun ajustesAviso(c: Context): Intent =
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CANAL_ESCUCHA)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         fun iniciar(c: Context) {
             try {
@@ -46,17 +74,17 @@ class EscuchaService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(CANAL_ESCUCHA, "Recepción de alertas", NotificationManager.IMPORTANCE_MIN)
-        )
-        val abrir = PendingIntent.getActivity(
-            this, 20, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-        )
+        crearCanalEscucha(this)
+        // Al tocar el aviso se abren sus ajustes para poder apagarlo.
+        val abrir = PendingIntent.getActivity(this, 20, ajustesAviso(this), PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, CANAL_ESCUCHA)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Esperando alertas")
-            .setContentText("Código: " + Config.codigoBonito(this))
+            .setContentTitle("Alerta Bloqueo activa")
+            .setContentText("Toca para ocultar este aviso")
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setSilent(true)
+            .setShowWhen(false)
             .setOngoing(true)
             .setContentIntent(abrir)
             .build()

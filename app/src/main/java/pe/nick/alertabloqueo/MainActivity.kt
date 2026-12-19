@@ -36,7 +36,7 @@ class MainActivity : Activity() {
     @Volatile private var imagenBytes: ByteArray? = null
     private val ELEGIR_IMAGEN = 7
     private val TOMAR_FOTO = 8
-    private val FONDO = Color.parseColor("#121212")
+    private val FONDO = Color.parseColor("#FEF6EF")
 
     /** Archivo fijo donde la cámara guarda la foto (sobrevive si Android cierra la app mientras tanto). */
     private fun archivoFoto() = File(cacheDir, "camara/foto.jpg")
@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Programador.crearCanal(this)
+        EscuchaService.crearCanalEscucha(this)
 
         // La app dibuja de borde a borde y deja margen exacto para la barra de estado,
         // la barra de navegación y el teclado: así la barra inferior nunca se corta.
@@ -55,6 +56,11 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.navigationBarColor = FONDO
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        // Fondo claro: íconos oscuros en las barras del sistema
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
 
         web = WebView(this)
         web.setBackgroundColor(FONDO)
@@ -120,7 +126,12 @@ class MainActivity : Activity() {
             .put("activo", Config.activo(c))
             .put("codigo", Config.codigoBonito(c))
             .put("recibir", Config.recibir(c))
-            .put("destino", Config.ultimoDestino(c))
+            .put("destino", Config.normalizar(Config.ultimoDestino(c)))
+            .put("contactos", Config.contactos(c))
+            .put("avatar", Config.avatar(c))
+            .put("predTitulo", Config.predTitulo(c))
+            .put("predMensaje", Config.predMensaje(c))
+            .put("avisoOculto", EscuchaService.avisoOculto(c))
             .put("permNotif", notifOk())
             .put("permPantalla", Programador.puedePantallaCompleta(c))
             .put("permExacta", Programador.puedeAlarmaExacta(c))
@@ -212,6 +223,57 @@ class MainActivity : Activity() {
             startActivity(Intent(c, AlertActivity::class.java)
                 .putExtra(AlertActivity.SOLO_VER, true)
                 .putExtra(AlertActivity.INDICE, indice))
+        }
+
+        // --- Contactos ---
+        @JavascriptInterface
+        fun guardarContacto(nombre: String, codigo: String): String = Config.guardarContacto(c, nombre, codigo) ?: ""
+
+        @JavascriptInterface
+        fun borrarContacto(codigo: String) = Config.borrarContacto(c, codigo)
+
+        /** Texto del portapapeles (para pegar el código que te compartieron). */
+        @JavascriptInterface
+        fun pegar(): String {
+            val cm = c.getSystemService(android.content.ClipboardManager::class.java)
+            return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(c)?.toString() ?: ""
+        }
+
+        // --- Avatar y mensaje predeterminado ---
+        @JavascriptInterface
+        fun setAvatar(a: String) = Config.setAvatar(c, a)
+
+        @JavascriptInterface
+        fun setPredeterminado(titulo: String, mensaje: String) = Config.setPredeterminado(c, titulo, mensaje)
+
+        // --- Aviso permanente del servicio ---
+        @JavascriptInterface
+        fun ocultarAviso() = runOnUiThread {
+            try { startActivity(EscuchaService.ajustesAviso(c)) } catch (e: Exception) { abrirAjustesApp() }
+        }
+
+        /**
+         * Interruptores de Permisos: Android no deja que una app se quite permisos sola,
+         * así que al apagar uno se abre la pantalla de ajustes donde se desactiva.
+         */
+        @SuppressLint("BatteryLife")
+        @JavascriptInterface
+        fun quitarPermiso(clave: String) = runOnUiThread {
+            val pkg = Uri.parse("package:$packageName")
+            val i = when (clave) {
+                "permNotif" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                "permPantalla" -> if (Build.VERSION.SDK_INT >= 34)
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
+                "permSobre" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
+                "permBateria" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                "permExacta" -> if (Build.VERSION.SDK_INT >= 31)
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
+                else -> null
+            } ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+            try { startActivity(i) } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg))
+            }
         }
 
         // --- Mensajes rápidos propios ---

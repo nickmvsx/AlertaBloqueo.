@@ -53,7 +53,7 @@ object AlertaFlotante {
         try {
             // Margen para la barra de estado y la de navegación (el botón Apagar no se corta).
             val m = FrameLayout(app).apply {
-                setBackgroundColor(Color.parseColor("#121212"))
+                setBackgroundColor(Color.parseColor("#FEF6EF"))
                 setPadding(0, alto(app, "status_bar_height"), 0, alto(app, "navigation_bar_height"))
                 addView(vista.raiz, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             }

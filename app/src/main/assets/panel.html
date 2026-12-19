@@ -5,396 +5,453 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Alerta Bloqueo</title>
 <style>
+  @font-face { font-family: Rubik; src: url(Rubik.ttf); font-weight: 300 900; }
   :root {
-    --fondo: #121212;
-    --superficie: #232323;
-    --borde: #2e2e2e;
-    --texto: #ffffff;
-    --suave: #9b9b9b;
-    --rosa-claro: #FBE3F2;
-    --rosa: #F5A9DE;
-    --tinta: #161616;
-    --ok: #7be0a6;
-    --error: #ff8a8a;
+    --fondo: #fef6ef; --durazno: #fce2ce; --cafe: #553922; --cafe2: #92613a; --acento: #c3824e;
+    --borde: #757575; --texto: #616161; --gris: #9e9e9e; --linea: #ead7c7; --rojo: #b5452f; --verde: #5f8f4e;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--fondo); color: var(--texto);
-    font-family: system-ui, -apple-system, Roboto, sans-serif; overscroll-behavior: none; }
-  button, .chip, .tarjeta, input, textarea { touch-action: manipulation; }
-  button { font-family: inherit; cursor: pointer; }
-  button:active { opacity: .75; }
-  .app { height: 100%; display: flex; flex-direction: column; }
-  .vista { display: none; flex: 1; min-height: 0; flex-direction: column; overflow-y: auto;
-    padding: 14px 20px 0; -webkit-overflow-scrolling: touch; }
-  .vista.on { display: flex; }
-  /* En Enviar, solo se desplaza el paso; los botones Atrás/Siguiente quedan siempre a la vista */
-  #v-enviar { overflow: hidden; }
-  #v-enviar .paso { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
-  #v-enviar .paso.oculto { display: none; }
-  #v-enviar .paso > * { flex: none; }
-  #v-enviar [data-paso="2"] .tarjeta { height: min(22vh, calc(100vw - 40px)); }
-  #v-enviar [data-paso="2"] h1.pregunta { margin: 10px 0; }
-  .progreso, .pie, #avisoEnviar { flex: none; }
-  @media (max-height: 700px) { #v-enviar .tarjeta { height: min(28vh, calc(100vw - 40px)); } h1.pregunta { font-size: 24px; margin: 10px 0; } }
+  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--cafe); font-family: Rubik, system-ui, sans-serif; letter-spacing: .2px; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  button { font-family: inherit; }
+  .oculto { display: none !important; }
 
-  /* Barra de progreso por pasos */
-  .progreso { display: flex; gap: 8px; margin: 4px 0 16px; }
-  .progreso i { flex: 1; height: 4px; border-radius: 4px; background: #3a3a3a; }
-  .progreso i.on { background: #fff; }
+  /* Vistas: cada una se desplaza por dentro; la barra inferior queda fija */
+  .vista { display: none; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 18px; }
+  .vista.on { display: block; animation: entra .22s ease-out; }
+  @keyframes entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-  /* Tarjeta rosada grande */
-  .tarjeta {
-    background: var(--rosa-claro); border-radius: 28px; aspect-ratio: 1 / 1; width: 100%;
-    max-height: 38vh; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; position: relative; color: var(--tinta); margin: 0 auto;
+  /* Cabecera con arco y avatar */
+  .cab { position: relative; height: 112px; overflow: hidden; flex: none; }
+  .cab::before { content: ""; position: absolute; left: -8%; right: -8%; top: 0; height: 98px; background: var(--durazno); border-radius: 0 0 160px 160px; }
+  .cab h1 { position: absolute; left: 22px; top: 18px; margin: 0; font-size: 30px; font-weight: 800; line-height: 1.05; }
+  .cab p { position: absolute; left: 22px; top: 54px; margin: 0; font-size: 14px; opacity: .6; max-width: 58%; line-height: 1.3; }
+  .cab .av-cab {
+    position: absolute; right: 16px; top: 6px; width: 100px; height: 100px; border-radius: 50%;
+    background: var(--fondo); border: 3px solid #fff; box-shadow: 0 6px 18px rgba(85,57,34,.15); overflow: hidden; padding: 0;
   }
-  .tarjeta svg.ilus { width: 78%; height: 78%; }
-  .tarjeta { aspect-ratio: auto; height: min(34vh, calc(100vw - 40px)); flex: none; }
-  .tarjeta img.foto { width: 100%; height: 100%; object-fit: cover; }
-  .tarjeta .pista { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
-    background: rgba(22,22,22,.78); color: #fff; font-size: 13px; padding: 7px 14px; border-radius: 99px; white-space: nowrap; }
+  .cab .av-cab img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 
-  /* Chips tipo píldora */
-  .chips { display: flex; gap: 10px; overflow-x: auto; padding: 18px 2px 4px; scrollbar-width: none; }
+  main { padding: 0 20px; max-width: 520px; margin: 0 auto; }
+  h2 { font-size: 16px; font-weight: 600; margin: 8px 0 8px; }
+
+  /* Fila "Para": nombres completos, botón + pequeño a un lado */
+  /* Todos los nombres completos, en varias líneas si hace falta */
+  .para { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .persona {
+    flex: none; display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--linea); background: #fff;
+    border-radius: 99px; padding: 5px 14px 5px 5px; font: inherit; font-size: 15px; font-weight: 500; color: var(--cafe); white-space: nowrap;
+  }
+  .persona i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-style: normal; font-weight: 700; font-size: 14px; flex: none; }
+  .persona.on { border-color: var(--acento); background: var(--durazno); }
+  .mas-btn {
+    flex: none; width: 38px; height: 38px; order: 99; border-radius: 50%; border: 1.5px dashed var(--acento); background: var(--fondo);
+    color: var(--acento); font-size: 24px; line-height: 1; display: grid; place-items: center; padding: 0;
+  }
+  .para-vacio { font-size: 14px; color: var(--texto); }
+  .h-para { display: flex; justify-content: space-between; align-items: baseline; }
+  .editar { font-size: 13px; color: var(--acento); font-weight: 600; text-decoration: none; }
+
+  /* Chips de mensajes rápidos */
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin: 10px -20px 0; padding: 0 20px 2px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
-  .chip { flex: none; border: 0; border-radius: 99px; padding: 11px 20px; font-size: 15px;
-    background: var(--superficie); color: #ddd; }
-  .chip.on { background: var(--rosa); color: var(--tinta); font-weight: 600; }
+  .chip { flex: none; border: 1px solid var(--linea); background: #fff; color: var(--cafe2); border-radius: 99px; padding: 7px 13px; font: inherit; font-size: 14px; }
+  .chip.on { background: var(--durazno); border-color: var(--acento); }
+  .chip.quitar { background: var(--rojo); color: #fff; border-color: var(--rojo); }
+  .chip.mas { color: var(--acento); border-style: dashed; border-color: var(--acento); }
+  .agregar-fila { display: flex; gap: 8px; margin-top: 10px; }
+  .agregar-fila input { flex: 1; min-width: 0; border: 1px solid var(--borde); border-radius: 99px; padding: 9px 14px; font: inherit; font-size: 15px; background: #fff; color: var(--texto); outline: 0; }
+  .agregar-fila button { border: 0; border-radius: 99px; padding: 0 14px; font-size: 14px; font-weight: 600; background: var(--acento); color: #fff; }
+  .agregar-fila button.gris { background: var(--linea); color: var(--cafe); }
 
-  h1.pregunta { font-size: 28px; line-height: 1.15; font-weight: 700; text-align: center; margin: 14px 0 12px; }
-  .campo { width: 100%; background: var(--superficie); border: 1px solid var(--borde); color: #fff;
-    border-radius: 16px; padding: 15px 16px; font-size: 17px; font-family: inherit; outline: none; }
-  .campo:focus { border-color: var(--rosa); }
-  textarea.campo { min-height: 84px; resize: none; margin-top: 10px; }
-  .codigo-campo { text-align: center; letter-spacing: 2px; font-size: 22px; font-family: ui-monospace, monospace; }
-  .aviso { text-align: center; font-size: 14px; min-height: 20px; margin: 10px 0 0; color: var(--suave); }
-  .aviso.error { color: var(--error); }
-  .aviso.ok { color: var(--ok); }
+  /* Campos con etiqueta sobre el borde (estilo del diseño) */
+  .campo { position: relative; border: 1px solid var(--borde); border-radius: 63px; padding: 11px 18px 11px 22px; margin-top: 16px; display: flex; align-items: center; gap: 12px; background: transparent; }
+  .campo.alto { border-radius: 26px; align-items: flex-start; }
+  .campo > label { position: absolute; left: 26px; top: -11px; background: var(--fondo); padding: 0 10px; font-size: 14px; font-weight: 500; color: var(--borde); line-height: 1.4; }
+  .hoja .campo > label { background: #fff; }
+  .campo img.ic { width: 20px; height: 20px; flex: none; }
+  .campo input, .campo textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--texto); padding: 0; line-height: 1.4; }
+  .campo textarea { height: 58px; resize: none; }
+  .campo input::placeholder, .campo textarea::placeholder { color: var(--gris); }
+  .campo:focus-within { border-color: var(--acento); }
+  .campo:focus-within > label { color: var(--acento); }
+  .campo .mini { flex: none; border: 1px solid var(--linea); background: #fff; color: var(--cafe2); border-radius: 99px; padding: 6px 12px; font-size: 14px; }
 
-  /* Pie: Atrás / Siguiente */
-  .pie { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0 12px; }
-  .btn-texto { background: none; border: 0; color: #fff; font-size: 16px; padding: 14px 8px; }
-  .btn-texto[hidden] { visibility: hidden; display: block; }
-  .btn-blanco { flex: 1; max-width: 230px; background: #fff; color: var(--tinta); border: 0; border-radius: 99px;
-    padding: 17px 20px; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .btn-blanco:disabled { opacity: .5; }
-  .btn-ancho { max-width: none; width: 100%; margin-top: 12px; }
+  /* Herramientas bajo el mensaje */
+  .herr { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .herr .pred { flex: 1; border: 0; background: none; padding: 4px 2px; text-align: left; font-size: 13.5px; color: var(--acento); font-weight: 600; }
+  .icono { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--linea); background: #fff; display: grid; place-items: center; font-size: 20px; padding: 0; }
+  .icono.on { background: var(--durazno); border-color: var(--acento); }
+  /* Foto adjunta: miniatura junto a los botones */
+  .thumb { position: relative; flex: none; width: 44px; height: 44px; }
+  .thumb img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; background: var(--durazno); border: 2px solid var(--acento); }
+  .thumb.cargando img { opacity: .4; }
+  .thumb .x { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: var(--cafe); color: #fff; font-size: 10px; padding: 0; line-height: 1; }
+  /* Vista previa del link, en una línea */
+  .adjunto { display: flex; align-items: center; gap: 10px; margin-top: 8px; background: #fff; border-radius: 14px; padding: 5px 12px 5px 5px; box-shadow: 0 2px 10px rgba(85,57,34,.07); }
+  .adjunto img, .adjunto .ph { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; background: var(--durazno); flex: none; }
+  .adjunto div { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+  .adjunto b { font-weight: 600; }
+  .adjunto small { color: var(--texto); font-size: 12.5px; }
 
-  /* Vista previa de la alerta (paso 4) */
-  .mini { background: var(--tinta); border-radius: 24px; width: 72%; height: 88%; padding: 14px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; text-align: center; }
-  .mini .hora { font-size: 20px; font-weight: 300; opacity: .85; }
-  .mini .cuadro { width: 100%; flex: 1; min-height: 0; background: var(--rosa-claro); border-radius: 16px; overflow: hidden;
-    display: flex; align-items: center; justify-content: center; }
-  .mini .cuadro img { width: 100%; height: 100%; object-fit: cover; }
-  .mini .cuadro svg { width: 80%; height: 80%; }
-  .mini b { font-size: 15px; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mini small { font-size: 11px; color: #bbb; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .mini .apagar { width: 100%; background: #fff; color: var(--tinta); border-radius: 99px; padding: 7px; font-size: 12px; font-weight: 700; }
+  /* Botones */
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; border: 0; border-radius: 128px; padding: 13px 10px; margin-top: 12px; font-size: 18px; font-weight: 600; background: var(--durazno); color: var(--cafe2); }
+  .btn:active { transform: scale(.98); }
+  .btn.fuerte { background: var(--acento); color: #fff; box-shadow: 0 8px 22px rgba(195,130,78,.35); }
+  .btn.borde { background: transparent; border: 1px solid var(--borde); color: var(--texto); font-size: 16px; font-weight: 500; }
+  .btn.rojo { background: transparent; color: var(--rojo); font-size: 15px; font-weight: 500; }
+  .btn:disabled { opacity: .5; }
+  .aviso { text-align: center; font-size: 14.5px; margin: 10px 0 0; min-height: 20px; color: var(--cafe2); font-weight: 500; }
+  .aviso.error { color: var(--rojo); }
+  .aviso.ok { color: var(--verde); }
+  .nota { text-align: center; font-size: 13px; color: var(--cafe); opacity: .55; line-height: 1.45; margin: 12px 6px 0; }
 
-  /* Tarjetas oscuras de las otras vistas */
-  .titulo-vista { font-size: 30px; font-weight: 700; margin: 8px 0 16px; }
-  .bloque { background: var(--superficie); border-radius: 22px; padding: 18px; margin-bottom: 14px; }
-  .bloque h2 { font-size: 15px; font-weight: 600; color: var(--suave); margin: 0 0 12px; text-transform: uppercase; letter-spacing: .5px; }
-  .mi-codigo { background: var(--rosa-claro); color: var(--tinta); border-radius: 18px; text-align: center;
-    font-family: ui-monospace, monospace; font-size: 30px; font-weight: 700; letter-spacing: 2px; padding: 22px 8px; user-select: all; }
-  .fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--borde); }
-  .fila:first-of-type { border-top: 0; }
-  .fila small { display: block; color: var(--suave); font-size: 13px; margin-top: 2px; }
+  /* Tarjetas */
+  .tarjeta { background: #fff; border-radius: 26px; padding: 14px 18px; margin-top: 12px; box-shadow: 0 2px 10px rgba(85,57,34,.07); }
+  .tarjeta h2 { margin-top: 2px; }
+  .codigo { font-size: 24px; font-weight: 700; letter-spacing: 2px; white-space: nowrap; text-align: center; padding: 14px 8px; border: 1.5px dashed var(--acento); border-radius: 63px; color: var(--cafe); user-select: all; }
+  .fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; }
+  .fila + .fila { border-top: 1px solid #f3e6da; }
+  .fila b { font-weight: 500; font-size: 15.5px; }
+  .fila small { display: block; color: var(--texto); font-size: 12.5px; margin-top: 2px; line-height: 1.35; }
+  .ok-txt { color: var(--verde); font-size: 13px; font-weight: 600; }
+  .no-txt { color: var(--rojo); font-size: 13px; font-weight: 600; }
+  .mi-av { display: flex; align-items: center; gap: 14px; }
+  .mi-av img { width: 72px; height: 72px; object-fit: cover; object-position: top; border-radius: 50%; background: var(--fondo); flex: none; }
+  .mi-av b { display: block; font-size: 16px; font-weight: 600; }
+  .mi-av small { color: var(--texto); font-size: 13px; }
+
   .sw { position: relative; width: 52px; height: 30px; flex: none; }
   .sw input { opacity: 0; width: 0; height: 0; }
-  .sw span { position: absolute; inset: 0; background: #444; border-radius: 99px; transition: .2s; }
-  .sw span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
-  .sw input:checked + span { background: var(--rosa); }
-  .sw input:checked + span::before { transform: translateX(22px); background: var(--tinta); }
-  label.t { display: block; font-size: 13px; color: var(--suave); margin: 12px 0 6px; }
-  input[type=time].campo { color-scheme: dark; }
-  .perm-btn { background: var(--rosa); color: var(--tinta); border: 0; border-radius: 99px; padding: 9px 16px; font-size: 14px; font-weight: 600; flex: none; }
-  .listo { color: var(--ok); font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .nota { font-size: 13px; color: var(--suave); line-height: 1.5; margin: 12px 0 0; }
-  .nota a { color: var(--rosa); }
-  .btn-gris { width: 100%; background: #333; color: #fff; border: 0; border-radius: 99px; padding: 15px; font-size: 16px; font-weight: 600; margin-top: 10px; }
+  .sw span { position: absolute; inset: 0; background: #e3d3c5; border-radius: 99px; transition: .2s; }
+  .sw span::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .sw input:checked + span { background: var(--acento); }
+  .sw input:checked + span::before { transform: translateX(22px); }
 
-  /* Navegación inferior */
-  nav.abajo { flex: none; display: flex; gap: 6px; padding: 8px 14px 10px;
-    background: var(--fondo); border-top: 1px solid #1f1f1f; }
-  nav.abajo button { flex: 1; background: none; border: 0; color: var(--suave); font-size: 12px; padding: 8px 2px; border-radius: 16px;
-    display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative; }
-  nav.abajo button svg { width: 22px; height: 22px; }
-  nav.abajo button.on { color: var(--tinta); background: var(--rosa); font-weight: 600; }
-  nav.abajo .punto { position: absolute; top: 6px; right: 22%; width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
-  .oculto { display: none !important; }
-  /* Chips de mensajes rápidos: agregar y quitar */
-  .chip.mas { background: transparent; border: 1.5px dashed #555; color: #ddd; }
-  .chip.quitar { background: #5a1f1f; color: #ffb3b3; }
-  .agregar-fila { display: flex; gap: 8px; margin-top: 10px; }
-  .agregar-fila .campo { flex: 1; padding: 11px 14px; font-size: 15px; }
-  .agregar-fila button { flex: none; border: 0; border-radius: 99px; padding: 0 18px; font-weight: 600; font-size: 15px; background: var(--rosa); color: var(--tinta); }
-  .agregar-fila button.gris { background: #333; color: #fff; }
-  .ayuda { font-size: 12px; color: var(--suave); text-align: center; margin: 6px 0 0; }
-  /* Tarjeta de enlace (paso 4) */
-  .link-card { display: flex; gap: 12px; align-items: center; background: var(--superficie); border-radius: 18px; padding: 10px; margin-top: 14px; }
-  .link-card img, .link-card .ph { width: 56px; height: 74px; border-radius: 12px; object-fit: cover; flex: none; background: var(--rosa); }
-  .link-card b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
-  .link-card small { display: block; color: var(--suave); font-size: 12px; margin-top: 3px; }
-  /* Historial (pestaña Recibir) */
-  .hist { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--borde); cursor: pointer; }
-  .hist:first-child { border-top: 0; }
-  .hist img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; flex: none; background: var(--rosa-claro); }
+  /* Historial */
+  .hist { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .hist + .hist { border-top: 1px solid #f3e6da; }
+  .hist img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; background: var(--durazno); flex: none; }
   .hist div { flex: 1; min-width: 0; }
-  .hist b, .hist small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hist small { color: var(--suave); font-size: 13px; margin-top: 2px; }
-  .hist .cuando { flex: none; color: var(--suave); font-size: 12px; }
-  .vacio { color: var(--suave); font-size: 14px; margin: 0; }
+  .hist b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist small { display: block; color: var(--texto); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist .cuando { font-size: 12px; color: var(--gris); flex: none; }
+  .vacio-txt { color: var(--texto); font-size: 14px; margin: 4px 0; }
+
+  /* Barra inferior */
+  nav { flex: none; display: flex; background: #fff; padding: 6px 6px 8px; border-radius: 24px 24px 0 0; box-shadow: 0 -4px 20px rgba(85,57,34,.08); }
+  nav button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px; color: var(--gris); font-size: 12px; font-weight: 500; position: relative; }
+  nav button svg { width: 22px; height: 22px; padding: 4px 14px; box-sizing: content-box; border-radius: 99px; transition: .2s; }
+  nav button.on { color: var(--cafe); }
+  nav button.on svg { background: var(--durazno); color: var(--cafe2); }
+  nav .punto { position: absolute; top: 3px; right: calc(50% - 20px); width: 9px; height: 9px; border-radius: 50%; background: #d9534f; border: 2px solid #fff; }
+
+  /* Hojas inferiores */
+  .velo { position: fixed; inset: 0; background: rgba(85,57,34,.35); display: none; z-index: 10; }
+  .velo.on { display: block; }
+  .hoja { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 30px 30px 0 0; padding: 12px 22px 20px; transform: translateY(105%); transition: transform .28s ease; z-index: 11; max-width: 560px; margin: 0 auto; }
+  .hoja.on { transform: none; }
+  .hoja .asa { width: 44px; height: 5px; border-radius: 9px; background: #e7d6c8; margin: 0 auto 10px; }
+  .hoja h3 { margin: 4px 0 2px; font-size: 21px; font-weight: 700; }
+  .hoja p { margin: 0; font-size: 14px; color: var(--texto); line-height: 1.4; }
+  .avatares { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .av { border: 2px solid transparent; background: var(--fondo); border-radius: 26px; padding: 10px 8px 12px; font: inherit; color: var(--cafe); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .av img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+  .av b { font-size: 16px; font-weight: 600; }
+  .av.on { border-color: var(--acento); background: var(--durazno); }
 </style>
 </head>
 <body>
-<div class="app">
 
-  <!-- ===================== ENVIAR (asistente por pasos) ===================== -->
-  <section class="vista on" id="v-enviar">
-    <div class="progreso"><i></i><i></i><i></i><i></i></div>
+<!-- ===================== ENVIAR (todo en una pantalla) ===================== -->
+<section class="vista on" id="v-enviar">
+  <div class="cab">
+    <h1>Enviar alerta</h1>
+    <p>Elige a quién y escribe tu mensaje</p>
+    <button class="av-cab" onclick="abrirAvatar()" aria-label="Cambiar avatar"><img class="img-av" src="campana.svg" alt=""></button>
+  </div>
+  <main>
+    <h2 class="h-para">Para <a href="#" class="editar oculto" id="editarSel">Editar</a></h2>
+    <div class="para" id="listaContactos"></div>
 
-    <!-- Paso 1: destinatario -->
-    <div class="paso" data-paso="1">
-      <div class="tarjeta" id="tarjeta1"></div>
-      <div class="chips" id="chipsDestino"></div>
-      <h1 class="pregunta">¿A quién le envías<br>la alerta?</h1>
-      <input class="campo codigo-campo" id="destino" type="text" placeholder="abcd-efgh-jkmn"
-             autocapitalize="none" autocomplete="off" spellcheck="false">
+    <div class="chips" id="chipsTitulo"></div>
+    <div class="agregar-fila oculto" id="filaAgregar">
+      <input id="nuevoRapido" type="text" maxlength="60" placeholder="Nuevo mensaje rápido">
+      <button id="okRapido">Agregar</button>
+      <button class="gris" id="cancelarRapido">✕</button>
     </div>
 
-    <!-- Paso 2: mensaje -->
-    <div class="paso oculto" data-paso="2">
-      <div class="tarjeta" id="tarjeta2"></div>
-      <div class="chips" id="chipsTitulo"></div>
-      <div class="agregar-fila oculto" id="filaAgregar">
-        <input class="campo" id="nuevoRapido" type="text" maxlength="60" placeholder="Nuevo mensaje rápido">
-        <button id="okRapido">Agregar</button>
-        <button class="gris" id="cancelarRapido">✕</button>
-      </div>
-      <p class="ayuda">Mantén presionado un mensaje rápido para quitarlo</p>
-      <h1 class="pregunta">¿Qué quieres<br>decirle?</h1>
-      <input class="campo" id="eTitulo" type="text" maxlength="60" value="Te pienso" placeholder="Título">
-      <textarea class="campo" id="eMensaje" maxlength="300" placeholder="Escribe el mensaje o pega un link (TikTok, YouTube…)"></textarea>
+    <div class="campo">
+      <label for="eTitulo">Título</label>
+      <img class="ic" src="ic_phone.svg" alt="">
+      <input id="eTitulo" type="text" maxlength="60" placeholder="Título">
+    </div>
+    <div class="campo alto">
+      <label for="eMensaje">Mensaje</label>
+      <img class="ic" src="ic_mail.svg" alt="">
+      <textarea id="eMensaje" maxlength="300" placeholder="Escribe el mensaje o pega un link (TikTok, YouTube…)"></textarea>
+    </div>
+    <div class="herr">
+      <button class="pred" id="pred">☆ Guardar como predeterminado</button>
+      <span class="thumb oculto" id="adjImagen"><img id="imgPrevia" alt="Foto adjunta"><button class="x" id="quitarImg" aria-label="Quitar imagen">✕</button></span>
+      <button class="icono" id="btnCamara" aria-label="Tomar foto">📷</button>
+      <button class="icono" id="btnGaleria" aria-label="Elegir de la galería">🖼️</button>
+    </div>
+    <div class="adjunto oculto" id="linkPrevio">
+      <span class="ph" id="linkImg"></span><div><b id="linkTitulo"></b> <small id="linkSitio"></small></div>
     </div>
 
-    <!-- Paso 3: imagen con previsualización -->
-    <div class="paso oculto" data-paso="3">
-      <div class="tarjeta" id="tarjetaImagen" role="button" aria-label="Elegir imagen"></div>
-      <div class="chips">
-        <button class="chip" id="chipCamara">📷 Cámara</button>
-        <button class="chip" id="chipGaleria">🖼️ Galería</button>
-        <button class="chip" id="chipSinImagen">Sin imagen</button>
-      </div>
-      <h1 class="pregunta">¿Quieres agregar<br>una imagen?</h1>
-    </div>
-
-    <!-- Paso 4: vista previa final -->
-    <div class="paso oculto" data-paso="4">
-      <div class="tarjeta">
-        <div class="mini">
-          <div class="hora" id="miniHora">--:--</div>
-          <div class="cuadro" id="miniCuadro"></div>
-          <b id="miniTitulo"></b>
-          <small id="miniMensaje"></small>
-          <div class="apagar">Apagar</div>
-        </div>
-      </div>
-      <div class="link-card oculto" id="linkPrevio"><span class="ph" id="linkImg"></span><div><b id="linkTitulo"></b><small id="linkSitio"></small></div></div>
-      <div class="chips" style="justify-content:center"><span class="chip on" id="chipPara">Para: -</span></div>
-      <h1 class="pregunta">¿Enviar esta<br>alerta?</h1>
-    </div>
-
+    <button class="btn fuerte" id="enviar">Enviar alerta</button>
     <p class="aviso" id="avisoEnviar"></p>
-    <div class="pie">
-      <button class="btn-texto" id="atras" hidden>Atrás</button>
-      <button class="btn-blanco" id="siguiente">Siguiente <span>›</span></button>
-    </div>
-  </section>
+  </main>
+</section>
 
-  <!-- ===================== RECIBIR ===================== -->
-  <section class="vista" id="v-recibir">
-    <h1 class="titulo-vista">Recibir</h1>
-    <div class="bloque">
-      <h2>Tu código</h2>
-      <div class="mi-codigo" id="miCodigo">----</div>
-      <button class="btn-blanco btn-ancho" id="compartir">Compartir mi código</button>
+<!-- ===================== RECIBIR ===================== -->
+<section class="vista" id="v-recibir">
+  <div class="cab">
+    <h1>Recibir</h1>
+    <p>Tu código y las alertas que te llegaron</p>
+    <button class="av-cab" onclick="abrirAvatar()" aria-label="Cambiar avatar"><img class="img-av" src="campana.svg" alt=""></button>
+  </div>
+  <main>
+    <div class="tarjeta">
+      <h2>Últimos mensajes</h2>
+      <div id="historial"><p class="vacio-txt">Aún no has recibido alertas.</p></div>
     </div>
-    <div class="bloque">
+    <div class="tarjeta">
+      <h2>Tu código</h2>
+      <div class="codigo" id="miCodigo">----</div>
+      <button class="btn" id="compartir">Compartir mi código</button>
+      <p class="nota" style="margin-top:10px">Mándaselo por WhatsApp. La otra persona lo guarda con tu nombre y no tendrá que recordarlo.</p>
+    </div>
+    <div class="tarjeta">
       <div class="fila">
-        <span><b>Recibir alertas</b><small>Apágalo para no recibir nada</small></span>
+        <span><b>Recibir alertas</b><small>Apágalo si no quieres recibir nada</small></span>
         <label class="sw"><input id="recibir" type="checkbox"><span></span></label>
       </div>
-      <p class="nota">Quien tenga tu código puede enviarte alertas. Compártelo solo con personas de confianza.</p>
+      <div class="fila mi-av">
+        <img class="img-av" src="campana.svg" alt="">
+        <span style="flex:1"><b>Tu avatar</b><small>Tu personaje dentro de la app</small></span>
+        <button class="chip" onclick="abrirAvatar()">Cambiar</button>
+      </div>
     </div>
-    <div class="bloque">
-      <h2>Últimos mensajes</h2>
-      <div id="historial"><p class="vacio">Aún no has recibido alertas.</p></div>
-    </div>
-  </section>
+    <p class="nota">Quien tenga tu código puede enviarte alertas. Compártelo solo con personas de confianza.</p>
+  </main>
+</section>
 
-  <!-- ===================== PROGRAMAR ===================== -->
-  <section class="vista" id="v-programar">
-    <h1 class="titulo-vista">Programar</h1>
-    <div class="bloque">
-      <h2>Alerta en este celular</h2>
-      <label class="t" for="titulo">Título</label>
-      <input class="campo" id="titulo" type="text" maxlength="60">
-      <label class="t" for="mensaje">Mensaje</label>
-      <textarea class="campo" id="mensaje" maxlength="300" style="margin-top:0"></textarea>
-      <label class="t" for="hora">Hora</label>
-      <input class="campo" id="hora" type="time">
+<!-- ===================== PROGRAMAR ===================== -->
+<section class="vista" id="v-programar">
+  <div class="cab">
+    <h1>Programar</h1>
+    <p>Una alerta en este celular a la hora que elijas</p>
+    <button class="av-cab" onclick="abrirAvatar()" aria-label="Cambiar avatar"><img class="img-av" src="campana.svg" alt=""></button>
+  </div>
+  <main>
+    <div class="campo">
+      <label for="titulo">Título</label>
+      <img class="ic" src="ic_phone.svg" alt="">
+      <input id="titulo" type="text" maxlength="60">
     </div>
-    <div class="bloque">
+    <div class="campo alto">
+      <label for="mensaje">Mensaje</label>
+      <img class="ic" src="ic_mail.svg" alt="">
+      <textarea id="mensaje" maxlength="300"></textarea>
+    </div>
+    <div class="campo">
+      <label for="hora">Hora</label>
+      <img class="ic" src="ic_lock.svg" alt="">
+      <input id="hora" type="time">
+    </div>
+    <div class="tarjeta">
       <div class="fila">
-        <span>Repetir todos los días</span>
+        <span><b>Repetir todos los días</b></span>
         <label class="sw"><input id="diario" type="checkbox"><span></span></label>
       </div>
       <div class="fila">
         <span><b>Activada</b><small id="proxima"></small></span>
         <label class="sw"><input id="activo" type="checkbox"><span></span></label>
       </div>
-      <button class="btn-blanco btn-ancho" id="guardar">Guardar</button>
-      <button class="btn-gris" id="probar">Probar en 10 segundos</button>
-      <p class="aviso" id="avisoProg"></p>
     </div>
-  </section>
+    <button class="btn fuerte" id="guardar">Guardar</button>
+    <button class="btn borde" id="probar">Probar en 10 segundos</button>
+    <p class="aviso" id="avisoProg"></p>
+  </main>
+</section>
 
-  <!-- ===================== PERMISOS ===================== -->
-  <section class="vista" id="v-permisos">
-    <h1 class="titulo-vista">Permisos</h1>
-    <div class="bloque" id="permisos"></div>
-    <div class="bloque">
+<!-- ===================== PERMISOS ===================== -->
+<section class="vista" id="v-permisos">
+  <div class="cab">
+    <h1>Permisos</h1>
+    <p>Actívalos o desactívalos cuando quieras</p>
+    <button class="av-cab" onclick="abrirAvatar()" aria-label="Cambiar avatar"><img class="img-av" src="campana.svg" alt=""></button>
+  </div>
+  <main>
+    <div class="tarjeta" id="permisos"></div>
+    <div class="tarjeta">
       <h2>Diagnóstico</h2>
-      <p class="nota" style="margin:0">Versión <b id="version">-</b> · <span id="marca"></span></p>
-      <p class="nota">Última alerta: <b id="diag" style="color:#fff">-</b></p>
-      <button class="btn-gris" id="probarFlot">Probar en 8 s (sal a otra app)</button>
-      <button class="btn-gris" id="actualizarDiag">Actualizar diagnóstico</button>
-      <p class="nota">En Xiaomi, Huawei, Oppo, Vivo o Samsung revisa en <a href="#" id="ajustes">ajustes de la app</a>:
-        batería “Sin restricciones”, “Inicio automático” y, en Xiaomi, “Mostrar ventanas emergentes en segundo plano”.</p>
+      <p class="vacio-txt">Versión <b id="version">-</b> · <span id="marca"></span></p>
+      <p class="vacio-txt">Última alerta: <b id="diag">-</b></p>
+      <button class="btn borde" id="probarFlot">Probar en 8 s (sal a otra app)</button>
+      <button class="btn borde" id="actualizarDiag">Actualizar diagnóstico</button>
     </div>
-  </section>
+    <p class="nota">Al apagar un interruptor se abre el ajuste de Android donde se desactiva.
+      En Xiaomi, Huawei, Oppo, Vivo o Samsung revisa también en <a href="#" id="ajustes" style="color:var(--acento)">ajustes de la app</a>:
+      batería “Sin restricciones”, “Inicio automático” y, en Xiaomi, “Mostrar ventanas emergentes en segundo plano”.</p>
+  </main>
+</section>
 
-  <!-- ===================== NAVEGACIÓN ===================== -->
-  <nav class="abajo">
-    <button data-v="enviar" class="on">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Enviar</button>
-    <button data-v="recibir">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Recibir</button>
-    <button data-v="programar">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>Programar</button>
-    <button data-v="permisos">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Permisos<span class="punto oculto" id="puntoPermisos"></span></button>
-  </nav>
+<nav>
+  <button data-v="enviar" class="on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/></svg>Enviar</button>
+  <button data-v="recibir">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>Recibir</button>
+  <button data-v="programar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6m17-3 3 3"/></svg>Programar</button>
+  <button data-v="permisos">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>Permisos<i class="punto oculto" id="puntoPermisos"></i></button>
+</nav>
+
+<!-- Hoja: elegir avatar -->
+<div class="velo" id="velo"></div>
+<div class="hoja" id="hojaAvatar">
+  <div class="asa"></div>
+  <h3>Elige tu avatar</h3>
+  <p>Es tu personaje dentro de la app.</p>
+  <div class="avatares">
+    <button class="av" data-av="hombre"><img src="avatar_hombre_saludo.png" alt=""><b>Hombre</b></button>
+    <button class="av" data-av="mujer"><img src="avatar_mujer_saludo.png" alt=""><b>Mujer</b></button>
+  </div>
+  <button class="btn fuerte" id="avListo">Listo</button>
+</div>
+
+<!-- Hoja: agregar / editar contacto -->
+<div class="hoja" id="hoja">
+  <div class="asa"></div>
+  <h3 id="hojaTitulo">Nuevo contacto</h3>
+  <p>Ponle un nombre o apodo al código para no tener que recordarlo.</p>
+  <div class="campo">
+    <label for="cNombre">Nombre o apodo</label>
+    <input id="cNombre" type="text" maxlength="30" placeholder="Ej.: Mamá, Juan, Amor">
+  </div>
+  <div class="campo">
+    <label for="cCodigo">Código</label>
+    <img class="ic" src="ic_lock.svg" alt="">
+    <input id="cCodigo" type="text" placeholder="abcd-efgh-jkmn" autocapitalize="none" autocomplete="off" spellcheck="false">
+    <button class="mini" id="pegar">Pegar</button>
+  </div>
+  <p class="aviso error" id="avisoHoja"></p>
+  <button class="btn fuerte" id="cGuardar" style="margin-top:4px">Guardar contacto</button>
+  <button class="btn rojo oculto" id="cBorrar">Borrar contacto</button>
 </div>
 
 <script>
   const $ = id => document.getElementById(id);
   const A = window.Android || null;
+  const COLORES = ['#c3824e', '#e0a46f', '#92613a', '#d98b6a', '#b9925f', '#7f9a6d', '#c96f5b'];
+  const PERMISOS = [
+    ['permNotif',    'Notificaciones', 'Para mostrar la alerta', 'pedirNotificaciones'],
+    ['permPantalla', 'Pantalla completa', 'Para mostrarse sobre el bloqueo', 'pedirPantallaCompleta'],
+    ['permSobre',    'Mostrar sobre otras apps', 'Para aparecer encima de cualquier app', 'pedirSobreApps'],
+    ['permBateria',  'Sin límite de batería', 'Para recibir alertas a tiempo', 'pedirBateria'],
+    ['permExacta',   'Alarmas exactas', 'Para la alerta programada', 'pedirAlarmaExacta'],
+  ];
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const color = c => COLORES[[...c].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORES.length];
+  const bonito = c => (c.match(/.{1,4}/g) || []).join('-');
+  // Extrae un código aunque venga dentro de un mensaje ("Mi código de Alerta Bloqueo es: abcd-efgh-jkmn")
+  function sacarCodigo(t) {
+    const m = String(t).toLowerCase().match(/([a-z2-9]{4})[-\s]?([a-z2-9]{4})[-\s]?([a-z2-9]{4})/);
+    return m ? m[1] + m[2] + m[3] : String(t).toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
 
-  // Ilustración original: carita de línea sobre círculo rosado
-  const CARITA = `
-  <svg class="ilus" viewBox="0 0 200 200" fill="none" stroke="#161616" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="100" cy="108" r="78" fill="#F5A9DE" stroke="none"/>
-    <path d="M100 31c-3-11 5-18 13-14 7 4 3 14-5 12-7-2-6-11 1-15"/>
-    <circle cx="76" cy="98" r="5" fill="#161616" stroke="none"/>
-    <circle cx="124" cy="96" r="5" fill="#161616" stroke="none"/>
-    <path d="M102 96c-3 10-9 18-4 21 2 1 5 0 7-2"/>
-    <path d="M62 128c18 26 58 26 76 0"/>
-  </svg>`;
-  const SOBRE = `
-  <svg class="ilus" viewBox="0 0 200 200" fill="none" stroke="#161616" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="100" cy="104" r="78" fill="#F5A9DE" stroke="none"/>
-    <rect x="52" y="72" width="96" height="66" rx="10" fill="#FBE3F2"/>
-    <path d="M54 76l46 36 46-36"/>
-    <circle cx="76" cy="160" r="4" fill="#161616" stroke="none"/>
-    <circle cx="124" cy="160" r="4" fill="#161616" stroke="none"/>
-    <path d="M86 168c8 8 20 8 28 0"/>
-  </svg>`;
+  let e = {};                 // último estado de Android
+  let cargado = false, contactos = [], destino = '', miCodigo = '', editando = null;
+  let miAvatar = '', avElegido = '';
+  let imagen = null, enviando = false;
 
-  $('tarjeta1').innerHTML = CARITA;
-  $('tarjeta2').innerHTML = SOBRE;
-
-  // ---------- Navegación entre vistas ----------
-  document.querySelectorAll('nav.abajo button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('nav.abajo button').forEach(x => x.classList.toggle('on', x === b));
+  // ---------- Navegación ----------
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('.vista').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.v));
     if (b.dataset.v !== 'enviar') refrescar();
-    if (b.dataset.v === 'recibir') pintarHistorial();
   });
 
-  // ---------- Asistente Enviar ----------
-  let paso = 1;
-  let imagen = null;          // data URL de la imagen elegida (previsualización)
-  let enviando = false;
-
-  function irA(n) {
-    paso = n;
-    document.querySelectorAll('.paso').forEach(p => p.classList.toggle('oculto', +p.dataset.paso !== n));
-    document.querySelectorAll('.progreso i').forEach((s, i) => s.classList.toggle('on', i < n));
-    $('atras').hidden = n === 1;
-    $('siguiente').innerHTML = n === 4 ? 'Enviar alerta' : 'Siguiente <span>›</span>';
-    $('avisoEnviar').textContent = ''; $('avisoEnviar').className = 'aviso';
-    if (n === 3) pintarImagen();
-    if (n === 4) pintarVistaPrevia();
-    $('v-enviar').scrollTop = 0;
+  // ---------- Contactos ----------
+  function pintarContactos() {
+    const yo = { nombre: 'Yo', codigo: miCodigo, yo: true };
+    const todos = contactos.concat(miCodigo ? [yo] : []);
+    $('listaContactos').innerHTML = (todos.length
+      ? todos.map(c => `<button class="persona ${c.codigo === destino ? 'on' : ''}" data-c="${c.codigo}">
+          <i style="background:${c.yo ? '#9e9e9e' : color(c.codigo)}">${esc((c.nombre.trim()[0] || '?').toUpperCase())}</i>${esc(c.nombre)}</button>`).join('')
+      : '<span class="para-vacio">Toca + para agregar a alguien</span>')
+      + '<button class="mas-btn" onclick="abrirHoja()" aria-label="Agregar contacto">+</button>';
+    $('listaContactos').querySelectorAll('.persona').forEach(b => b.onclick = () => { destino = b.dataset.c; pintarContactos(); });
+    const sel = contactos.find(c => c.codigo === destino);
+    $('editarSel').classList.toggle('oculto', !sel);
+    if (sel) $('editarSel').textContent = '✎ Editar a ' + sel.nombre;
   }
+  $('editarSel').onclick = ev => { ev.preventDefault(); abrirHoja(destino); };
 
-  function avisar(txt, tipo) { const a = $('avisoEnviar'); a.textContent = txt; a.className = 'aviso ' + (tipo || ''); }
-  const limpiarCodigo = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-  $('siguiente').onclick = () => {
-    if (paso === 1) {
-      if (limpiarCodigo($('destino').value).length < 6) return avisar('Escribe el código del otro celular.', 'error');
-      return irA(2);
-    }
-    if (paso === 2) {
-      if (!$('eTitulo').value.trim() && !$('eMensaje').value.trim()) return avisar('Escribe un título o un mensaje.', 'error');
-      return irA(3);
-    }
-    if (paso === 3) return irA(4);
-    if (paso === 4 && !enviando) {
-      enviando = true;
-      $('siguiente').disabled = true;
-      avisar('Enviando…');
-      if (A) A.enviar($('destino').value, $('eTitulo').value.trim(), $('eMensaje').value.trim());
-      else setTimeout(() => enviado('Alerta enviada ✓ (vista previa)', true), 600);
-    }
+  window.abrirHoja = (codigo) => {
+    editando = codigo || null;
+    const c = contactos.find(x => x.codigo === codigo);
+    $('hojaTitulo').textContent = c ? 'Editar contacto' : 'Nuevo contacto';
+    $('cNombre').value = c ? c.nombre : '';
+    $('cCodigo').value = c ? bonito(c.codigo) : '';
+    $('cBorrar').classList.toggle('oculto', !c);
+    $('cBorrar').dataset.seguro = ''; $('cBorrar').textContent = 'Borrar contacto';
+    $('avisoHoja').textContent = '';
+    abrir('hoja');
   };
-  $('atras').onclick = () => irA(Math.max(1, paso - 1));
-
-  window.enviado = (msg, ok) => {
-    enviando = false;
-    $('siguiente').disabled = false;
-    if (ok) {
-      $('eMensaje').value = '';
-      quitarImagen();
-      irA(1);
-      avisar(msg, 'ok');
-    } else {
-      avisar(msg, 'error');
-    }
-  };
-
-  // Chips de destino: último usado y "a mí mismo"
-  function pintarChipsDestino(e) {
-    const chips = [];
-    if (e.destino) chips.push(['Último: ' + e.destino, e.destino]);
-    chips.push(['A mí (prueba)', e.codigo]);
-    $('chipsDestino').innerHTML = chips.map(([t, v]) =>
-      `<button class="chip" data-v="${v}">${t}</button>`).join('');
-    $('chipsDestino').querySelectorAll('.chip').forEach(c => c.onclick = () => {
-      $('destino').value = c.dataset.v;
-      $('chipsDestino').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
-    });
+  function abrir(id) { $('velo').classList.add('on'); $(id).classList.add('on'); }
+  function cerrarHojas() {
+    $('velo').classList.remove('on');
+    document.querySelectorAll('.hoja').forEach(h => h.classList.remove('on'));
+    if (document.activeElement) document.activeElement.blur();
   }
+  $('velo').onclick = cerrarHojas;
+  $('pegar').onclick = () => { const t = A ? A.pegar() : ''; if (t) $('cCodigo').value = bonito(sacarCodigo(t)); };
+  $('cCodigo').addEventListener('blur', () => { if ($('cCodigo').value) $('cCodigo').value = bonito(sacarCodigo($('cCodigo').value)); });
+  $('cGuardar').onclick = () => {
+    const codigo = sacarCodigo($('cCodigo').value);
+    const nombre = $('cNombre').value.trim();
+    let err = '';
+    if (A) {
+      if (editando && editando !== codigo) A.borrarContacto(editando);
+      err = A.guardarContacto(nombre, codigo);
+    } else if (!nombre) err = 'Escribe un nombre o apodo.';
+    if (err) { $('avisoHoja').textContent = err; return; }
+    if (!A) contactos = contactos.filter(c => c.codigo !== codigo && c.codigo !== editando).concat({ nombre, codigo });
+    destino = codigo;
+    cerrarHojas(); refrescar();
+  };
+  // Doble toque para confirmar (los diálogos confirm() no funcionan en el WebView)
+  $('cBorrar').onclick = () => {
+    if (!editando) return;
+    if ($('cBorrar').dataset.seguro !== '1') { $('cBorrar').dataset.seguro = '1'; $('cBorrar').textContent = 'Toca otra vez para borrar'; return; }
+    A ? A.borrarContacto(editando) : (contactos = contactos.filter(c => c.codigo !== editando));
+    if (destino === editando) destino = '';
+    cerrarHojas(); refrescar();
+  };
 
-  // Chips de título rápido
+  // ---------- Avatar ----------
+  const imgAvatar = a => a ? `avatar_${a}_saludo.png` : 'campana.svg';
+  window.abrirAvatar = () => {
+    avElegido = miAvatar || 'hombre';
+    document.querySelectorAll('.av').forEach(b => b.classList.toggle('on', b.dataset.av === avElegido));
+    abrir('hojaAvatar');
+  };
+  document.querySelectorAll('.av').forEach(b => b.onclick = () => {
+    avElegido = b.dataset.av;
+    document.querySelectorAll('.av').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('avListo').onclick = () => { miAvatar = avElegido; A && A.setAvatar(miAvatar); cerrarHojas(); pintarAvatar(); };
+  function pintarAvatar() { document.querySelectorAll('.img-av').forEach(i => i.src = imgAvatar(miAvatar)); }
+
+  // ---------- Mensajes rápidos (mantener presionado para quitar) ----------
   let rapidos = ['Te pienso', 'Te extraño', 'Urgente', '¿Por qué no me haces caso?', '¿Qué haces?', '¿Por qué no contestas?'];
   try { if (A) rapidos = JSON.parse(A.rapidos()); } catch (_) {}
   function guardarRapidos() { try { A && A.guardarRapidos(JSON.stringify(rapidos)); } catch (_) {} }
-
   function pintarRapidos() {
     const cont = $('chipsTitulo');
     cont.textContent = '';
@@ -406,7 +463,6 @@
         if (modoQuitar) { rapidos.splice(i, 1); guardarRapidos(); pintarRapidos(); return; }
         $('eTitulo').value = t; marcarTitulo();
       };
-      // Mantener presionado: el chip pasa a "Quitar ✕" por 3 segundos
       const inicio = () => { presion = setTimeout(() => {
         modoQuitar = true; b.classList.add('quitar'); b.textContent = 'Quitar ✕';
         setTimeout(() => { if (b.isConnected) { modoQuitar = false; b.classList.remove('quitar'); b.textContent = t; marcarTitulo(); } }, 3000);
@@ -414,7 +470,7 @@
       const fin = () => clearTimeout(presion);
       b.addEventListener('touchstart', inicio, { passive: true });
       b.addEventListener('touchend', fin); b.addEventListener('touchmove', fin); b.addEventListener('touchcancel', fin);
-      b.addEventListener('contextmenu', e => e.preventDefault());
+      b.addEventListener('contextmenu', ev => ev.preventDefault());
       cont.appendChild(b);
     });
     const mas = document.createElement('button');
@@ -432,68 +488,65 @@
     if (t) $('eTitulo').value = t;
     $('filaAgregar').classList.add('oculto');
     pintarRapidos();
-    const ultimo = $('chipsTitulo').querySelector('.chip.mas');
-    if (ultimo) ultimo.scrollIntoView({ inline: 'end', block: 'nearest' });
   }
   $('okRapido').onclick = agregarRapido;
-  $('nuevoRapido').onkeydown = e => { if (e.key === 'Enter') agregarRapido(); };
+  $('nuevoRapido').onkeydown = ev => { if (ev.key === 'Enter') agregarRapido(); };
   $('cancelarRapido').onclick = () => $('filaAgregar').classList.add('oculto');
-  $('eTitulo').oninput = marcarTitulo;
+  $('eTitulo').oninput = () => { marcarTitulo(); marcarPred(); };
   pintarRapidos();
 
-  // Imagen
-  function pintarImagen() {
-    const t = $('tarjetaImagen');
-    if (imagen) {
-      t.innerHTML = `<img class="foto" src="${imagen}" alt="Previsualización"><span class="pista">Toca para cambiar</span>`;
-    } else {
-      t.innerHTML = CARITA + `<span class="pista">Toma una foto o elige de la galería</span>`;
-    }
-    $('chipCamara').classList.toggle('on', origen === 'camara' && !!imagen);
-    $('chipGaleria').classList.toggle('on', origen === 'galeria' && !!imagen);
-    $('chipSinImagen').classList.toggle('on', !imagen);
+  // ---------- Mensaje predeterminado ----------
+  function marcarPred() {
+    const es = $('eTitulo').value.trim() === (e.predTitulo || '') && $('eMensaje').value.trim() === (e.predMensaje || '');
+    $('pred').textContent = es ? '★ Es tu predeterminado' : '☆ Guardar como predeterminado';
   }
-  let origen = '';
-  function elegir() { origen = 'galeria'; if (A) A.elegirImagen(); }
-  function camara() { origen = 'camara'; if (A) A.tomarFoto(); }
-  function quitarImagen() { imagen = null; if (A) A.quitarImagen(); pintarImagen(); }
-  $('tarjetaImagen').onclick = elegir;
-  $('chipGaleria').onclick = elegir;
-  $('chipCamara').onclick = camara;
-  $('chipSinImagen').onclick = quitarImagen;
-
-  window.imagenCargando = () => {
-    $('tarjetaImagen').innerHTML = CARITA + `<span class="pista">Cargando imagen…</span>`;
+  function cargarPred() { $('eTitulo').value = e.predTitulo || ''; $('eMensaje').value = e.predMensaje || ''; marcarTitulo(); marcarPred(); }
+  $('pred').onclick = () => {
+    e.predTitulo = $('eTitulo').value.trim(); e.predMensaje = $('eMensaje').value.trim();
+    A && A.setPredeterminado(e.predTitulo, e.predMensaje);
+    marcarPred();
   };
+
+  // ---------- Imagen (cámara o galería) ----------
+  let origen = '';
+  $('btnCamara').onclick = () => { origen = 'camara'; A ? A.tomarFoto() : imagenElegida('imagen.png'); };
+  $('btnGaleria').onclick = () => { origen = 'galeria'; A ? A.elegirImagen() : imagenElegida('imagen.png'); };
+  function quitarImagen() { imagen = null; A && A.quitarImagen(); pintarImagen(); }
+  $('quitarImg').onclick = quitarImagen;
+  function pintarImagen() {
+    $('adjImagen').classList.toggle('oculto', !imagen);
+    if (imagen) $('imgPrevia').src = imagen;
+    $('btnCamara').classList.toggle('on', !!imagen && origen === 'camara');
+    $('btnGaleria').classList.toggle('on', !!imagen && origen === 'galeria');
+  }
+  window.imagenCargando = () => { $('adjImagen').classList.remove('oculto'); $('adjImagen').classList.add('cargando'); };
   window.imagenElegida = (url) => {
-    imagen = url || null;
+    imagen = url || null; $('adjImagen').classList.remove('cargando');
     pintarImagen();
     if (!url) avisar('No se pudo abrir esa imagen. Prueba con otra.', 'error');
   };
   window.avisoImagen = (txt) => { pintarImagen(); avisar(txt, 'error'); };
 
-  function pintarVistaPrevia() {
-    const d = new Date();
-    $('miniHora').textContent = d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-    $('miniCuadro').innerHTML = imagen ? `<img src="${imagen}" alt="">` : CARITA;
-    $('miniTitulo').textContent = $('eTitulo').value.trim() || '¡Atención!';
-    $('miniMensaje').textContent = $('eMensaje').value.trim();
-    $('chipPara').textContent = 'Para: ' + ($('destino').value.trim() || '-');
+  // ---------- Vista previa de links ----------
+  let ultimoLink = '';
+  function revisarLink() {
     const msj = $('eMensaje').value.trim();
-    if (/(https?:\/\/|www\.)|\.(com|pe|net|org|be|ly)\//i.test(msj) && A) {
-      $('linkPrevio').classList.remove('oculto');
-      $('linkTitulo').textContent = 'Cargando vista previa del enlace…';
-      $('linkSitio').textContent = '';
-      $('linkImg').outerHTML = '<span class="ph" id="linkImg"></span>';
-      A.vistaEnlace(msj);
-    } else {
-      $('linkPrevio').classList.add('oculto');
-    }
+    const hay = /(https?:\/\/|www\.)|\.(com|pe|net|org|be|ly)\//i.test(msj);
+    if (!hay) { $('linkPrevio').classList.add('oculto'); ultimoLink = ''; return; }
+    if (msj === ultimoLink) return;
+    ultimoLink = msj;
+    $('linkPrevio').classList.remove('oculto');
+    $('linkTitulo').textContent = 'Cargando vista previa del link…';
+    $('linkSitio').textContent = '';
+    $('linkImg').outerHTML = '<span class="ph" id="linkImg"></span>';
+    A ? A.vistaEnlace(msj) : setTimeout(() => enlaceListo({ titulo: 'Video de ejemplo', sitio: 'youtube.com', imagen: '' }), 400);
   }
+  let tLink = null;
+  $('eMensaje').oninput = () => { marcarPred(); clearTimeout(tLink); tLink = setTimeout(revisarLink, 700); };
   window.enlaceListo = (v) => {
     if (!v) { $('linkPrevio').classList.add('oculto'); return; }
-    $('linkTitulo').textContent = v.titulo;
-    $('linkSitio').textContent = v.sitio;
+    $('linkTitulo').textContent = v.titulo || 'Link';
+    $('linkSitio').textContent = '· ' + (v.sitio || 'link');
     if (v.imagen) {
       const img = document.createElement('img');
       img.id = 'linkImg'; img.alt = ''; img.src = v.imagen;
@@ -502,44 +555,75 @@
     }
   };
 
-  // ---------- Estado general ----------
-  const PERMISOS = [
-    ['permNotif',    'Notificaciones', 'Para mostrar la alerta', 'pedirNotificaciones'],
-    ['permPantalla', 'Pantalla completa', 'Para mostrarse sobre el bloqueo', 'pedirPantallaCompleta'],
-    ['permSobre',    'Mostrar sobre otras apps', 'Para aparecer encima de cualquier app', 'pedirSobreApps'],
-    ['permBateria',  'Sin límite de batería', 'Para recibir alertas a tiempo', 'pedirBateria'],
-    ['permExacta',   'Alarmas exactas', 'Para la alerta programada', 'pedirAlarmaExacta'],
-  ];
-  let cargado = false;
+  // ---------- Enviar ----------
+  function avisar(txt, tipo) { const a = $('avisoEnviar'); a.textContent = txt; a.className = 'aviso ' + (tipo || ''); }
+  $('enviar').onclick = () => {
+    if (enviando) return;
+    if (!destino) return avisar(contactos.length ? 'Elige a quién enviarla.' : 'Primero agrega un contacto con +.', 'error');
+    if (!$('eTitulo').value.trim() && !$('eMensaje').value.trim()) return avisar('Escribe un título o un mensaje.', 'error');
+    enviando = true; $('enviar').disabled = true; avisar('Enviando…');
+    if (A) A.enviar(destino, $('eTitulo').value.trim(), $('eMensaje').value.trim());
+    else setTimeout(() => enviado('Alerta enviada ✓ (vista previa)', true), 500);
+  };
+  window.enviado = (msg, ok) => {
+    enviando = false; $('enviar').disabled = false;
+    if (ok) { cargarPred(); quitarImagen(); revisarLink(); }
+    avisar(msg, ok ? 'ok' : 'error');
+  };
 
+  // ---------- Estado general ----------
   function refrescar() {
-    let e;
     try { e = JSON.parse(A.estado()); }
-    catch (_) { e = { titulo:'¡Atención!', mensaje:'Vista previa', hora:'08:00', diario:true, activo:false,
-      codigo:'abcd-efgh-jkmn', recibir:true, destino:'wxyz-2345-mnpq', permNotif:true, permPantalla:true,
-      permExacta:true, permBateria:false, permSobre:true, proxima:'', version:'-', diag:'-', marca:'Vista previa' }; }
+    catch (_) { e = { titulo: '¡Atención!', mensaje: 'Vista previa', hora: '08:00', diario: true, activo: false,
+      codigo: 'abcd-efgh-jkmn', recibir: true, destino: destino, contactos: contactos, avatar: miAvatar,
+      predTitulo: e.predTitulo ?? 'Te pienso', predMensaje: e.predMensaje ?? '', avisoOculto: false,
+      permNotif: true, permPantalla: true, permExacta: true, permBateria: false, permSobre: true,
+      proxima: '', version: '-', diag: '-', marca: 'Vista previa' }; }
+    contactos = e.contactos || [];
+    miCodigo = sacarCodigo(e.codigo || '');
     if (!cargado) {
       $('titulo').value = e.titulo; $('mensaje').value = e.mensaje; $('hora').value = e.hora;
       $('diario').checked = e.diario; $('activo').checked = e.activo;
-      $('recibir').checked = e.recibir;
-      if (e.destino) $('destino').value = e.destino;
+      destino = e.destino || '';
+      miAvatar = e.avatar || '';
+      cargarPred();
       cargado = true;
     }
-    pintarChipsDestino(e);
+    $('recibir').checked = e.recibir;
+    if (destino && destino !== miCodigo && !contactos.some(c => c.codigo === destino)) destino = '';
+    if (!destino && contactos.length === 1) destino = contactos[0].codigo;
+    pintarContactos();
+    pintarAvatar();
     $('miCodigo').textContent = e.codigo;
     $('proxima').textContent = e.activo ? 'Próxima: ' + e.proxima : 'Desactivada';
     $('version').textContent = e.version || '-';
     $('marca').textContent = e.marca || '';
     $('diag').textContent = e.diag || '-';
-    $('permisos').innerHTML = PERMISOS.map(([k, nombre, para, fn]) =>
-      `<div class="fila"><span><b>${nombre}</b><small>${para}</small></span>${e[k]
-        ? '<span class="listo">✓ Listo</span>'
-        : `<button class="perm-btn" onclick="Android.${fn}()">Conceder</button>`}</div>`).join('');
-    $('puntoPermisos').classList.toggle('oculto', PERMISOS.every(p => e[p[0]]));
-    if ($('v-recibir').classList.contains('on')) pintarHistorial();
+    pintarPermisos();
+    pintarHistorial();
   }
   window.refrescar = refrescar;
 
+  // Interruptores: encendido = permiso concedido. Al cambiarlo se abre el ajuste de Android.
+  function pintarPermisos() {
+    const filas = PERMISOS.map(([k, nombre, para]) =>
+      `<div class="fila"><span><b>${nombre}</b><small>${para} · <span class="${e[k] ? 'ok-txt' : 'no-txt'}">${e[k] ? 'Activado' : 'Desactivado'}</span></small></span>
+        <label class="sw"><input type="checkbox" data-k="${k}" ${e[k] ? 'checked' : ''}><span></span></label></div>`);
+    filas.push(`<div class="fila"><span><b>Aviso en la barra</b><small>“Alerta Bloqueo activa”. Puedes ocultarlo: las alertas siguen llegando · <span class="${e.avisoOculto ? 'ok-txt' : 'no-txt'}">${e.avisoOculto ? 'Oculto' : 'Visible'}</span></small></span>
+        <label class="sw"><input type="checkbox" data-k="aviso" ${e.avisoOculto ? '' : 'checked'}><span></span></label></div>`);
+    $('permisos').innerHTML = filas.join('');
+    $('permisos').querySelectorAll('input').forEach(i => i.onchange = () => {
+      const k = i.dataset.k;
+      i.checked = !i.checked;            // el estado real se actualiza al volver de los ajustes
+      if (!A) return;
+      if (k === 'aviso') return A.ocultarAviso();
+      const p = PERMISOS.find(x => x[0] === k);
+      e[k] ? A.quitarPermiso(k) : A[p[3]]();
+    });
+    $('puntoPermisos').classList.toggle('oculto', PERMISOS.every(p => e[p[0]]));
+  }
+
+  // ---------- Historial ----------
   function hace(seg) {
     const min = Math.max(0, Math.floor((Date.now() / 1000 - seg) / 60));
     if (min < 1) return 'ahora';
@@ -549,31 +633,29 @@
   }
   function pintarHistorial() {
     let h = [];
-    try { h = JSON.parse(A.historial()); } catch (_) { return; }
+    try { h = JSON.parse(A.historial()); } catch (_) { h = []; }
     const cont = $('historial');
     cont.textContent = '';
-    if (!h.length) { cont.innerHTML = '<p class="vacio">Aún no has recibido alertas.</p>'; return; }
+    if (!h.length) { cont.innerHTML = '<p class="vacio-txt">Aún no has recibido alertas.</p>'; return; }
     h.forEach((m, i) => {
       const fila = document.createElement('div'); fila.className = 'hist';
       const img = document.createElement('img'); img.alt = '';
       img.src = m.imagen.startsWith('file:///android_asset/') ? m.imagen.replace('file:///android_asset/', '') : m.imagen;
-      img.onerror = () => { img.src = 'imagen.png'; };
+      img.onerror = () => { img.onerror = null; img.src = 'imagen.png'; };
       const txt = document.createElement('div');
       const b = document.createElement('b'); b.textContent = m.titulo;
       const sm = document.createElement('small'); sm.textContent = m.mensaje || '(sin texto)';
       txt.append(b, sm);
       const cu = document.createElement('span'); cu.className = 'cuando'; cu.textContent = hace(m.tiempo);
       fila.append(img, txt, cu);
-      fila.onclick = () => A.verHistorial(i);
+      fila.onclick = () => A && A.verHistorial(i);
       cont.appendChild(fila);
     });
   }
 
-  // ---------- Recibir ----------
+  // ---------- Recibir / Programar / Diagnóstico ----------
   $('compartir').onclick = () => A && A.compartirCodigo();
   $('recibir').onchange = () => A && A.setRecibir($('recibir').checked);
-
-  // ---------- Programar ----------
   function guardar() {
     if (!A) return;
     $('avisoProg').textContent = A.guardar($('titulo').value.trim() || '¡Atención!', $('mensaje').value.trim(),
@@ -583,14 +665,12 @@
   $('guardar').onclick = guardar;
   $('activo').onchange = guardar;
   $('probar').onclick = () => { if (!A) return; guardar(); $('avisoProg').textContent = A.probar(10); };
-
-  // ---------- Permisos / diagnóstico ----------
   $('probarFlot').onclick = () => { if (!A) return; guardar(); A.probar(8); $('diag').textContent = 'Sal a otra app ahora…'; };
   $('actualizarDiag').onclick = refrescar;
   $('ajustes').onclick = ev => { ev.preventDefault(); A && A.abrirAjustesApp(); };
 
   refrescar();
-  irA(1);
+  if (!miAvatar) setTimeout(abrirAvatar, 400);   // primera vez: elegir avatar
 </script>
 </body>
 </html>
