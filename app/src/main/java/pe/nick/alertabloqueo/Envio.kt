@@ -63,7 +63,9 @@ object Envio {
     } catch (e: Exception) { null }
 
     /** Devuelve un texto para mostrar al usuario. */
-    fun enviar(codigoDestino: String, titulo: String, mensaje: String, imagen: ByteArray?): String {
+    fun enviar(codigoDestino: String, titulo: String, mensaje: String, imagen: ByteArray?, de: String = ""): String {
+        // Etiqueta con el código de quien envía: así el otro celular sabe de quién es (para las rachas)
+        val etiqueta = Config.normalizar(de).let { if (it.isEmpty()) "" else "de-$it" }
         val limpio = Config.normalizar(codigoDestino)
         if (limpio.length < 6) return "Escribe el código del otro celular."
         val tema = Config.tema(limpio)
@@ -71,7 +73,7 @@ object Envio {
         return try {
             val con: HttpURLConnection
             if (imagen != null) {
-                val url = "https://ntfy.sh/$tema?title=${enc(titulo)}&message=${enc(texto)}&filename=imagen.jpg"
+                val url = "https://ntfy.sh/$tema?title=${enc(titulo)}&message=${enc(texto)}&filename=imagen.jpg" + (if (etiqueta.isEmpty()) "" else "&tags=$etiqueta")
                 con = URL(url).openConnection() as HttpURLConnection
                 con.requestMethod = "PUT"
                 con.doOutput = true
@@ -85,6 +87,7 @@ object Envio {
                     .put("topic", tema)
                     .put("title", titulo)
                     .put("message", texto)
+                    .apply { if (etiqueta.isNotEmpty()) put("tags", org.json.JSONArray().put(etiqueta)) }
                     .toString().toByteArray(Charsets.UTF_8)
                 con = URL("https://ntfy.sh/").openConnection() as HttpURLConnection
                 con.requestMethod = "POST"

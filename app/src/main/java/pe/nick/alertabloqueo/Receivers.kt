@@ -27,6 +27,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == Intent.ACTION_BOOT_COMPLETED) {
             Programador.programarSegunConfig(c)
+            Rachas.programarRecordatorio(c)
             if (Config.recibir(c)) EscuchaService.iniciar(c)
         }
     }

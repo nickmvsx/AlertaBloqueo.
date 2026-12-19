@@ -146,6 +146,12 @@ class EscuchaService : Service() {
             val tiempo = o.optLong("time", ahora())
             if (id == Config.ultimoId(this)) return          // ya mostrado
             Config.setUltimo(this, id, tiempo)
+            // Quién la envió (etiqueta "de-<código>"): cuenta para la racha con ese contacto
+            val tags = o.optJSONArray("tags")
+            for (k in 0 until (tags?.length() ?: 0)) {
+                val t = tags!!.optString(k)
+                if (t.startsWith("de-")) Rachas.registrarRecibido(this, t.removePrefix("de-"))
+            }
             if (tiempo < ahora() - 30 * 60) return           // más de 30 min de antigüedad: se ignora
             val titulo = o.optString("title").ifBlank { "¡Atención!" }
             val mensaje = o.optString("message")

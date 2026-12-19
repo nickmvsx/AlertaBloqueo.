@@ -47,6 +47,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Programador.crearCanal(this)
         EscuchaService.crearCanalEscucha(this)
+        Rachas.programarRecordatorio(this)
 
         // La app dibuja de borde a borde y deja margen exacto para la barra de estado,
         // la barra de navegación y el teclado: así la barra inferior nunca se corta.
@@ -132,6 +133,7 @@ class MainActivity : Activity() {
             .put("predTitulo", Config.predTitulo(c))
             .put("predMensaje", Config.predMensaje(c))
             .put("avisoOculto", EscuchaService.avisoOculto(c))
+            .put("rachas", Rachas.estado(c))
             .put("permNotif", notifOk())
             .put("permPantalla", Programador.puedePantallaCompleta(c))
             .put("permExacta", Programador.puedeAlarmaExacta(c))
@@ -303,9 +305,12 @@ class MainActivity : Activity() {
             Config.setUltimoDestino(c, codigo)
             val bytes = imagenBytes
             Thread {
-                val res = Envio.enviar(codigo, titulo.ifBlank { "¡Atención!" }, mensaje, bytes)
+                val antes = Rachas.racha(c, codigo)
+                val res = Envio.enviar(codigo, titulo.ifBlank { "¡Atención!" }, mensaje, bytes, Config.codigo(c))
                 val ok = res.startsWith("Alerta enviada")
-                js("enviado(" + JSONObject.quote(res) + "," + ok + ")")
+                // Racha: si con este envío subió, el panel lo festeja
+                val subio = if (ok) Rachas.registrarEnvio(c, codigo).takeIf { it > antes } ?: 0 else 0
+                js("enviado(" + JSONObject.quote(res) + "," + ok + "," + subio + ")")
             }.start()
         }
 

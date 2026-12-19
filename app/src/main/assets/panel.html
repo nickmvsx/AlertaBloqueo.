@@ -49,7 +49,21 @@
     color: var(--acento); font-size: 24px; line-height: 1; display: grid; place-items: center; padding: 0;
   }
   .para-vacio { font-size: 14px; color: var(--texto); }
-  .h-para { display: flex; justify-content: space-between; align-items: baseline; }
+  .h-para { display: flex; align-items: baseline; gap: 8px; }
+  .h-para .editar { margin-left: auto; flex: none; }
+  .estado-racha { font-size: 12.5px; font-weight: 500; color: var(--cafe2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fuego { font-weight: 700; color: #d9622b; font-size: 14px; margin-left: -2px; }
+  .fuego.peligro { opacity: .45; }
+  .racha-max { position: absolute; right: 8px; top: 92px; background: #fff; color: #d9622b; font-weight: 700; font-size: 12.5px; padding: 3px 9px; border-radius: 99px; box-shadow: 0 3px 10px rgba(85,57,34,.18); white-space: nowrap; }
+  /* Festejo al subir la racha */
+  .festejo { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(254,246,239,.88); }
+  .festejo.on { display: grid; animation: entra .25s ease-out; }
+  .festejo div { text-align: center; padding: 20px; }
+  .festejo .llama { font-size: 92px; line-height: 1; animation: late 0.9s ease-in-out infinite; }
+  .festejo b { display: block; font-size: 44px; font-weight: 800; margin-top: 4px; }
+  .festejo p { margin: 6px 0 0; font-size: 17px; color: var(--cafe2); }
+  .festejo small { display: block; margin-top: 18px; font-size: 13px; color: var(--gris); }
+  @keyframes late { 0%,100% { transform: scale(1) rotate(-4deg); } 50% { transform: scale(1.12) rotate(4deg); } }
   .editar { font-size: 13px; color: var(--acento); font-weight: 600; text-decoration: none; }
 
   /* Chips de mensajes rápidos */
@@ -169,9 +183,10 @@
     <h1>Enviar alerta</h1>
     <p>Elige a quién y escribe tu mensaje</p>
     <button class="av-cab" onclick="abrirAvatar()" aria-label="Cambiar avatar"><img class="img-av" src="campana.svg" alt=""></button>
+    <span class="racha-max oculto" id="rachaMax"></span>
   </div>
   <main>
-    <h2 class="h-para">Para <a href="#" class="editar oculto" id="editarSel">Editar</a></h2>
+    <h2 class="h-para">Para <span class="estado-racha" id="estadoRacha"></span><a href="#" class="editar oculto" id="editarSel">✎ Editar</a></h2>
     <div class="para" id="listaContactos"></div>
 
     <div class="chips" id="chipsTitulo"></div>
@@ -311,6 +326,9 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>Permisos<i class="punto oculto" id="puntoPermisos"></i></button>
 </nav>
 
+<!-- Festejo de racha -->
+<div class="festejo" id="festejo"><div><div class="llama">🔥</div><b id="fDias"></b><p id="fTexto"></p><small>Toca para seguir</small></div></div>
+
 <!-- Hoja: elegir avatar -->
 <div class="velo" id="velo"></div>
 <div class="hoja" id="hojaAvatar">
@@ -382,15 +400,42 @@
     const todos = contactos.concat(miCodigo ? [yo] : []);
     $('listaContactos').innerHTML = (todos.length
       ? todos.map(c => `<button class="persona ${c.codigo === destino ? 'on' : ''}" data-c="${c.codigo}">
-          <i style="background:${c.yo ? '#9e9e9e' : color(c.codigo)}">${esc((c.nombre.trim()[0] || '?').toUpperCase())}</i>${esc(c.nombre)}</button>`).join('')
+          <i style="background:${c.yo ? '#9e9e9e' : color(c.codigo)}">${esc((c.nombre.trim()[0] || '?').toUpperCase())}</i>${esc(c.nombre)}${c.yo ? '' : fuego(c.codigo)}</button>`).join('')
       : '<span class="para-vacio">Toca + para agregar a alguien</span>')
       + '<button class="mas-btn" onclick="abrirHoja()" aria-label="Agregar contacto">+</button>';
     $('listaContactos').querySelectorAll('.persona').forEach(b => b.onclick = () => { destino = b.dataset.c; pintarContactos(); });
     const sel = contactos.find(c => c.codigo === destino);
     $('editarSel').classList.toggle('oculto', !sel);
-    if (sel) $('editarSel').textContent = '✎ Editar a ' + sel.nombre;
+    $('estadoRacha').textContent = sel ? textoRacha(rachas[sel.codigo]) : '';
+    // Mejor racha viva, junto al avatar
+    const max = Math.max(0, ...contactos.map(c => (rachas[c.codigo] || {}).n || 0));
+    $('rachaMax').classList.toggle('oculto', !max);
+    $('rachaMax').textContent = '🔥 ' + max + (max === 1 ? ' día' : ' días');
   }
   $('editarSel').onclick = ev => { ev.preventDefault(); abrirHoja(destino); };
+
+  // ---------- Rachas ----------
+  let rachas = {};
+  function fuego(codigo) {
+    const r = rachas[codigo];
+    if (!r || !r.n) return '';
+    return `<span class="fuego ${r.listo ? '' : 'peligro'}">🔥${r.n}</span>`;
+  }
+  function textoRacha(r) {
+    r = r || {};
+    if (r.listo) return '🔥 ¡Racha de hoy lista!';
+    if (r.enviaste) return '🔥 Falta que te responda';
+    if (r.recibiste) return '🔥 Te falta enviar hoy';
+    return r.n ? '🔥 Envíense alertas hoy' : '🔥 Empiecen una racha';
+  }
+  function festejar(n) {
+    const sel = contactos.find(c => c.codigo === destino);
+    $('fDias').textContent = n + (n === 1 ? ' día' : ' días');
+    $('fTexto').textContent = (n === 1 ? '¡Empezó tu racha' : n >= 7 && [7, 30, 100, 365].includes(n) ? '¡Nuevo récord de racha' : '¡Racha')
+      + (sel ? ' con ' + sel.nombre : '') + '!';
+    $('festejo').classList.add('on');
+  }
+  $('festejo').onclick = () => $('festejo').classList.remove('on');
 
   window.abrirHoja = (codigo) => {
     editando = codigo || null;
@@ -563,12 +608,19 @@
     if (!$('eTitulo').value.trim() && !$('eMensaje').value.trim()) return avisar('Escribe un título o un mensaje.', 'error');
     enviando = true; $('enviar').disabled = true; avisar('Enviando…');
     if (A) A.enviar(destino, $('eTitulo').value.trim(), $('eMensaje').value.trim());
-    else setTimeout(() => enviado('Alerta enviada ✓ (vista previa)', true), 500);
+    else setTimeout(() => {
+      const r = rachas[destino] = rachas[destino] || { n: 0 };
+      r.enviaste = true;
+      let subio = 0;
+      if (r.recibiste && !r.listo) { r.n++; r.listo = true; subio = r.n; }
+      enviado('Alerta enviada ✓ (vista previa)', true, subio);
+    }, 500);
   };
-  window.enviado = (msg, ok) => {
+  window.enviado = (msg, ok, subio) => {
     enviando = false; $('enviar').disabled = false;
-    if (ok) { cargarPred(); quitarImagen(); revisarLink(); }
+    if (ok) { cargarPred(); quitarImagen(); revisarLink(); refrescar(); }
     avisar(msg, ok ? 'ok' : 'error');
+    if (subio) festejar(subio);
   };
 
   // ---------- Estado general ----------
@@ -576,10 +628,11 @@
     try { e = JSON.parse(A.estado()); }
     catch (_) { e = { titulo: '¡Atención!', mensaje: 'Vista previa', hora: '08:00', diario: true, activo: false,
       codigo: 'abcd-efgh-jkmn', recibir: true, destino: destino, contactos: contactos, avatar: miAvatar,
-      predTitulo: e.predTitulo ?? 'Te pienso', predMensaje: e.predMensaje ?? '', avisoOculto: false,
+      predTitulo: e.predTitulo ?? 'Te pienso', predMensaje: e.predMensaje ?? '', avisoOculto: false, rachas: rachas,
       permNotif: true, permPantalla: true, permExacta: true, permBateria: false, permSobre: true,
       proxima: '', version: '-', diag: '-', marca: 'Vista previa' }; }
     contactos = e.contactos || [];
+    rachas = e.rachas || rachas;
     miCodigo = sacarCodigo(e.codigo || '');
     if (!cargado) {
       $('titulo').value = e.titulo; $('mensaje').value = e.mensaje; $('hora').value = e.hora;
